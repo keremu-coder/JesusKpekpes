@@ -338,8 +338,8 @@ static int who_fired(float left, float right, float centre, int ears, float crac
 
 static void nova_replace(Effect* effect, float** inputs, float** outputs, i32 frames) {
     Bank* bank = effect->object;
-    float max_weight = 12.f * bank->hit;
-    float max_tick = 16.f * bank->hit;
+    float max_weight = 14.5f * bank->hit;
+    float max_tick = 19.f * bank->hit;
     float peak_a = 1.f - expf(-1.f / (bank->rate * 0.0004f));
     float peak_r = 1.f - expf(-1.f / (bank->rate * 0.040f));
     i32 i, ch, nch = effect->inputs;
@@ -401,7 +401,7 @@ static void nova_replace(Effect* effect, float** inputs, float** outputs, i32 fr
                     step = 1.f;
                 }
                 if (step_hit && bank->hit > 0.001f) {
-                    float db = 12.f * bank->hit;
+                    float db = 15.5f * bank->hit;
                     float edge = (step - 1.f) / 1.5f;
                     if (edge < 0.f) edge = 0.f;
                     if (edge > 1.f) edge = 1.f;
@@ -413,8 +413,9 @@ static void nova_replace(Effect* effect, float** inputs, float** outputs, i32 fr
                 (void)who;
                 bank->own = 1.f;
                 {
-                    /* A step that is already to one side gets a little more there, and a hair less
-                       in the quiet ear. A centred step is left centred. A shot is not moved. */
+                    /* A step that is already to one side gets more of itself there, and less
+                       in the quiet ear, so the direction is obvious. A centred step is left
+                       centred. A shot is not moved. */
                     int widen = 0;
                     float ear_up = 1.f, ear_down = 1.f;
                     if (step_hit && !gunish && nch >= 2 && bank->hit > 0.001f) {
@@ -423,10 +424,10 @@ static void nova_replace(Effect* effect, float** inputs, float** outputs, i32 fr
                         float sum = left + right;
                         float pan = sum > 1e-5f ? (left - right) / sum : 0.f;
                         float side_amt = fabsf(pan);
-                        if (side_amt > 0.12f) {
-                            float pan_db = 3.f * side_amt * bank->hit;
+                        if (side_amt > 0.08f) {
+                            float pan_db = 6.5f * side_amt * bank->hit;
                             ear_up = powf(10.f, pan_db / 20.f);
-                            ear_down = powf(10.f, -pan_db * 0.35f / 20.f);
+                            ear_down = powf(10.f, -pan_db * 0.60f / 20.f);
                             widen = pan > 0.f ? 1 : -1;
                         }
                     }

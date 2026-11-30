@@ -532,10 +532,10 @@ Check(open.NewText.Contains("= Enabled + boost"), "boost is still set when the r
     }
     var nova = new MixPlan(Preset.Nova, Route.Stereo, 100, 40, endpoint);
     var novaText = Mix.Config(nova);
-    Check(novaText.Contains("Fc 226 Hz Gain 6.0 dB"), "Nova puts the step body at 226 Hz");
-    Check(novaText.Contains("Fc 700 Hz Gain 4.0 dB"), "Nova puts the step scrape at 700 Hz");
-    Check(novaText.Contains("Fc 1700 Hz Gain 2.5 dB"), "Nova lifts the band that shows which side");
-    Check(novaText.Contains("Fc 3300 Hz Gain 1.0 dB"), "Nova does not turn the crack into the step");
+    Check(novaText.Contains("Fc 226 Hz Gain 7.5 dB"), "Nova puts the step body at 226 Hz");
+    Check(novaText.Contains("Fc 700 Hz Gain 5.5 dB"), "Nova puts the step scrape at 700 Hz");
+    Check(novaText.Contains("Fc 1700 Hz Gain 3.5 dB"), "Nova lifts the band that shows which side");
+    Check(novaText.Contains("Fc 3300 Hz Gain 2.4 dB"), "Nova keeps the grit of a step without turning it into a shot");
     Check(novaText.Contains("Fc 78 Hz Gain 2.5 dB"), "Nova keeps the low thump of a step");
     Check(novaText.Contains("Fc 8000 Hz Gain -4.5 dB"), "Nova pulls the 8 kHz peak down");
     Check(!novaText.Contains("Fc 7200 Hz"), "Nova does not use the Drop peak");

@@ -316,8 +316,8 @@ static class Mix
                 // Centre is quieter on the step, so a foot is not pulled to the middle.
                 // Beside you is a little hotter than behind you.
                 bands.AddRange(NovaBands("C", hit, quiet, 0.4f));
-                bands.AddRange(NovaBands("SL SR", hit, quiet, 1.25f));
-                bands.AddRange(NovaBands("RL RR", hit, quiet, 0.85f));
+                bands.AddRange(NovaBands("SL SR", hit, quiet, 1.40f));
+                bands.AddRange(NovaBands("RL RR", hit, quiet, 0.72f));
             }
             return bands.ToArray();
         }
@@ -368,10 +368,10 @@ static class Mix
         [
             new(channels, Shelf.None, 34, -(4f + quiet), 2.0f),
             new(channels, Shelf.None, 78, 2.5f * place, 1.4f),
-            new(channels, Shelf.None, 226, 6f * step, 1.5f),
-            new(channels, Shelf.None, 700, 4f * step, 1.6f),
-            new(channels, Shelf.None, 1700, 2.5f * step, 1.3f),
-            new(channels, Shelf.None, 3300, 1f * step, 2.0f),
+            new(channels, Shelf.None, 226, 7.5f * step, 1.5f),
+            new(channels, Shelf.None, 700, 5.5f * step, 1.6f),
+            new(channels, Shelf.None, 1700, 3.5f * step, 1.3f),
+            new(channels, Shelf.None, 3300, 2.4f * step, 2.0f),
             new(channels, Shelf.None, 8000, -4.5f, 1.6f),
         ];
     }

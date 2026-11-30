@@ -134,8 +134,8 @@ public static class TuneEngine
         var length = ears.Min(e => e.Length);
         var rate = Rate(sampleRate);
         var amount = Math.Clamp(hit, 0, 100) / 100f;
-        var maxWeight = 12f * amount;
-        var maxTick = 16f * amount;
+        var maxWeight = 14.5f * amount;
+        var maxTick = 19f * amount;
         var fastA = 1f - MathF.Exp(-1f / (rate * 0.0025f));
         var fastR = 1f - MathF.Exp(-1f / (rate * 0.040f));
         var weightR = 1f - MathF.Exp(-1f / (rate * 0.080f));
@@ -222,7 +222,7 @@ public static class TuneEngine
             }
             if (stepHit && amount > 0.001f)
             {
-                var db = 12f * amount;
+                var db = 15.5f * amount;
                 var edge = (step - 1f) / 1.5f;
                 if (edge < 0f) edge = 0f;
                 if (edge > 1f) edge = 1f;
@@ -241,11 +241,11 @@ public static class TuneEngine
                 var sum = left + right;
                 var pan = sum > 1e-5f ? (left - right) / sum : 0f;
                 var sideAmt = MathF.Abs(pan);
-                if (sideAmt > 0.12f)
+                if (sideAmt > 0.08f)
                 {
-                    var panDb = 3f * sideAmt * amount;
+                    var panDb = 6.5f * sideAmt * amount;
                     earUp = MathF.Pow(10f, panDb / 20f);
-                    earDown = MathF.Pow(10f, -panDb * 0.35f / 20f);
+                    earDown = MathF.Pow(10f, -panDb * 0.60f / 20f);
                     widen = pan > 0f ? 1 : -1;
                 }
             }
