@@ -209,6 +209,11 @@ def tuned_was_edited(out):
 # ADS is a full press the moment L2 moves: the instant curve, no ramp.
 # Anti-snapback is off. Its numbers are 256 and 0 ms so a later toggle
 # cannot hold a tracking correction.
+# BTPollRate is the Bluetooth interval in milliseconds. DS4Windows accepts
+# only 0 to 16 and writes it as one byte (0xC0 | interval). 1 is 1 ms, which
+# is 1000 Hz, the fastest that byte can ask for. 8000 Hz is 0.125 ms and does
+# not fit, so it is not written: a larger number would be ignored or would
+# slow the pad down.
 AIM = (
     ("RSAntiSnapback", "False"),
     ("RSAntiSnapbackDelta", "256"),
@@ -221,6 +226,7 @@ AIM = (
     ("R2AntiDeadZone", "100"),
     ("R2MaxZone", "1"),
     ("R2OutputCurveMode", "custom"),
+    ("BTPollRate", "1"),
 )
 
 # Right-stick axis tab. These are the values from your tuned profile.

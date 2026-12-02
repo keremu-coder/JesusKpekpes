@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.InteropServices;
+using System.Security.Cryptography;
 using System.Text;
 
 namespace JesusKpekpes;
@@ -142,10 +143,80 @@ static class CodProfile
         return sb.ToString();
     }
 
-    public static string? Folder()
+    // Tests point this at temporary folders. Production leaves it unset and looks at the real Documents locations.
+    internal static Func<IEnumerable<string>>? DocumentRootsOverride;
+
+    public readonly record struct PlayersFolderDecision(string? Path, string Reason);
+
+    public static string? Folder() => ChoosePlayersFolder(Inspect(DocumentRoots())).Path;
+
+    internal static IEnumerable<string> DocumentRoots()
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Call of Duty", "players");
-        return Directory.Exists(dir) ? dir : null;
+        if (DocumentRootsOverride is not null) return DocumentRootsOverride();
+        var roots = new List<string>();
+        void Add(string? path)
+        {
+            if (!string.IsNullOrWhiteSpace(path)) roots.Add(path);
+        }
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrEmpty(profile)) Add(Path.Combine(profile, "Documents"));
+        foreach (var name in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
+        {
+            var oneDrive = Environment.GetEnvironmentVariable(name);
+            if (!string.IsNullOrWhiteSpace(oneDrive)) Add(Path.Combine(oneDrive, "Documents"));
+        }
+        return roots;
+    }
+
+    internal static PlayersFolderDecision ChoosePlayersFolder(IReadOnlyList<(string Path, string Fingerprint)> found)
+    {
+        var unique = new List<(string Path, string Fingerprint)>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in found)
+        {
+            var full = Path.GetFullPath(item.Path);
+            if (!seen.Add(full)) continue;
+            unique.Add((full, item.Fingerprint));
+        }
+        if (unique.Count == 0)
+            return new PlayersFolderDecision(null, "No Call of Duty players folder with an options file was found.");
+        if (unique.Count == 1)
+            return new PlayersFolderDecision(unique[0].Path, "One players folder.");
+        var same = unique.All(item => item.Fingerprint == unique[0].Fingerprint);
+        return new PlayersFolderDecision(null, same
+            ? "More than one Call of Duty players folder has the same options, so none was edited."
+            : "The Call of Duty options files disagree, so none was edited.");
+    }
+
+    internal static List<(string Path, string Fingerprint)> Inspect(IEnumerable<string> roots)
+    {
+        var found = new List<(string, string)>();
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root)) continue;
+            var players = Path.Combine(root, "Call of Duty", "players");
+            if (!Directory.Exists(players)) continue;
+            var files = Directory.GetFiles(players, "options*.cst")
+                .OrderBy(file => Path.GetFileName(file), StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (files.Length == 0) continue;
+            found.Add((players, Fingerprint(files)));
+        }
+        return found;
+    }
+
+    static string Fingerprint(IReadOnlyList<string> files)
+    {
+        var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        foreach (var file in files)
+        {
+            hash.AppendData(Encoding.UTF8.GetBytes(Path.GetFileName(file)));
+            hash.AppendData(new byte[] { 0 });
+            hash.AppendData(File.ReadAllBytes(file));
+            hash.AppendData(new byte[] { 0 });
+        }
+        return Convert.ToHexString(hash.GetHashAndReset());
     }
 
     public static string[] Files()

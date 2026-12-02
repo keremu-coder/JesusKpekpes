@@ -28,6 +28,7 @@ StickCentreTests.RunReadOnly(Check);
 StickCentreTests.RunLive(Check);
 StickCentreTests.RunCalibration(Check);
 StickCentreTests.RunSave(Check);
+StickCentreTests.RunGameSafety(Check);
 #endif
 
 var click = Empty(4000);
@@ -287,6 +288,57 @@ Check(capped.NewText.Contains("MaxFpsInGame@0;13305;58861 = 199 //"), "200 Hz wr
 Check(capped.NewText.Contains("ResolutionMultiplier@0;64786;30730 = 100"), "render scale is not changed with the cap");
 var open = CodProfile.Plan(gameFile, CodProfile.Chosen(false, 0));
 Check(open.NewText.Contains("MaxFpsInGame@0;13305;58861 = 0"), "no monitor rate leaves the cap number");
+
+{
+    string Players(string root, string options)
+    {
+        var dir = Path.Combine(root, "Call of Duty", "players");
+        Directory.CreateDirectory(dir);
+        if (options is not null) File.WriteAllText(Path.Combine(dir, "options.3.cod24.cst"), options);
+        return dir;
+    }
+    var previousRoots = CodProfile.DocumentRootsOverride;
+    try
+    {
+        var onlyLocal = Path.Combine(Path.GetTempPath(), "cod-local-" + Guid.NewGuid().ToString("N"));
+        CodProfile.DocumentRootsOverride = () => [onlyLocal];
+        var localPlayers = Players(onlyLocal, "CapFps@0 = false\n");
+        var localChoice = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
+        Check(localChoice.Path == Path.GetFullPath(localPlayers), "a local-only players folder is used");
+
+        var onlyCloud = Path.Combine(Path.GetTempPath(), "cod-cloud-" + Guid.NewGuid().ToString("N"));
+        CodProfile.DocumentRootsOverride = () => [onlyCloud];
+        var cloudPlayers = Players(onlyCloud, "CapFps@0 = false\n");
+        var cloudChoice = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
+        Check(cloudChoice.Path == Path.GetFullPath(cloudPlayers), "a OneDrive-only players folder is used");
+
+        var bothA = Path.Combine(Path.GetTempPath(), "cod-both-a-" + Guid.NewGuid().ToString("N"));
+        var bothB = Path.Combine(Path.GetTempPath(), "cod-both-b-" + Guid.NewGuid().ToString("N"));
+        CodProfile.DocumentRootsOverride = () => [bothA, bothB];
+        Players(bothA, "same\n");
+        Players(bothB, "same\n");
+        var same = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
+        Check(same.Path is null && same.Reason.Contains("same options", StringComparison.Ordinal),
+            "two identical players folders are not edited: " + same.Reason);
+        File.WriteAllText(Path.Combine(bothB, "Call of Duty", "players", "options.3.cod24.cst"), "different\n");
+        var conflict = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
+        Check(conflict.Path is null && conflict.Reason.Contains("disagree", StringComparison.Ordinal),
+            "two different players folders are not edited: " + conflict.Reason);
+
+        var empty = Path.Combine(Path.GetTempPath(), "cod-none-" + Guid.NewGuid().ToString("N"));
+        CodProfile.DocumentRootsOverride = () => [empty];
+        Directory.CreateDirectory(empty);
+        var none = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
+        Check(none.Path is null, "no players folder means nothing is edited");
+        Directory.CreateDirectory(Path.Combine(empty, "Call of Duty", "players"));
+        var noFile = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
+        Check(noFile.Path is null, "a players folder with no options file is not edited");
+    }
+    finally
+    {
+        CodProfile.DocumentRootsOverride = previousRoots;
+    }
+}
 Check(open.NewText.Contains("= Enabled + boost"), "boost is still set when the rate is unknown");
 
 // ---- Linked foot lift: the gap between the ears is kept and nothing is turned down ----
@@ -1191,5 +1243,42 @@ var blocked = new Win32Exception(4551, "An Application Control policy has blocke
 Check(LaunchNote.Blocked(blocked) && LaunchNote.AfterInstall(blocked).StartsWith("Installed.", StringComparison.Ordinal) && !LaunchNote.AfterInstall(blocked).Contains("Install stopped", StringComparison.Ordinal),
     "a policy block means the copy is in place and Windows refused to start it");
 Check(LaunchNote.AfterInstall(new InvalidOperationException("disk full")).Contains("did not open", StringComparison.Ordinal), "a different launch error stays a different sentence");
+
+foreach (var rate in new[] { 44100, 48000, 96000, 192000 })
+{
+    var length = rate / 2;
+    var burstLen = (int)(rate * 0.032);
+    var burstAt = rate / 10;
+    var burst = new float[length];
+    var burstR = new float[length];
+    for (var i = 0; i < burstLen; i++)
+    {
+        var env = MathF.Sin(i / (float)burstLen * MathF.PI);
+        burst[burstAt + i] = MathF.Sin(2 * MathF.PI * 700 * (burstAt + i) / rate) * 0.03f * env;
+    }
+    var burstDry = (float[])burst.Clone();
+    TuneEngine.ShapeNova([burst, burstR], rate, 100);
+    var burstGain = Energy(burst, burstAt, burstLen + rate / 100) / Energy(burstDry, burstAt, burstLen + rate / 100);
+    Check(float.IsFinite(burstGain) && burstGain > 1.5f, $"a 32 ms step at {rate} Hz must be lifted by a detector timed to that rate, gain {burstGain}");
+
+    var steadyTone = new float[length];
+    var steadyToneR = new float[length];
+    for (var i = 0; i < length; i++) steadyTone[i] = MathF.Sin(2 * MathF.PI * 700 * i / rate) * 0.03f;
+    var steadyDry = (float[])steadyTone.Clone();
+    TuneEngine.ShapeNova([steadyTone, steadyToneR], rate, 100);
+    var toneGain = Energy(steadyTone, length - length / 5, length / 5) / Energy(steadyDry, length - length / 5, length / 5);
+    Check(float.IsFinite(toneGain) && toneGain > 0.7f && toneGain < 1.4f, $"a steady tone at {rate} Hz must not be lifted, gain {toneGain}");
+
+    var bodyLen = Math.Max(rate / 5, 256);
+    var body = new float[bodyLen];
+    var bodyR = new float[bodyLen];
+    for (var i = 0; i < bodyLen; i++) body[i] = MathF.Sin(2 * MathF.PI * 226 * i / rate) * 0.05f;
+    var bodyDry = (float[])body.Clone();
+    Mix.Process(new MixPlan(Preset.Nova, Route.Stereo, 100, 40, ""), body, bodyR, sampleRate: rate);
+    var from = bodyLen / 2;
+    var count = Math.Max(bodyLen / 5, 1);
+    Check(body.All(float.IsFinite) && Energy(body, from, count) > Energy(bodyDry, from, count),
+        $"the 226 Hz step filter must use {rate} Hz, not a fixed rate");
+}
 
 Console.WriteLine("engine ok");

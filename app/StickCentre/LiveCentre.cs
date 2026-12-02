@@ -7,10 +7,11 @@ namespace JesusKpekpes;
 // The caller owns the short-lived IControllerLink; this class never disposes it.
 internal static class LiveCentre
 {
-    // Time: one 100 ms response wait to read, one 150 ms window to measure, then about 250 ms per write (100 ms wait plus a window).
-    // Typical run is two writes, about 0.75 s; the budget stops a third write if the run is already long.
-    private static readonly TimeSpan RateWindow = TimeSpan.FromMilliseconds(150);
-    private static readonly TimeSpan TimeBudget = TimeSpan.FromMilliseconds(800); // stop starting new writes after this
+    // One rate window is 150 ms. The 800 ms budget only refuses to start another correction write. It does not cancel a
+    // feature report already in flight, it does not cover read-back or rollback, and the HID feature calls have no timeout.
+    // 800 ms is not a guarantee that Apply finishes within one second.
+    private static readonly TimeSpan RateWindow = TimeSpan.FromMilliseconds(Timing.RateWindowMs);
+    private static readonly TimeSpan TimeBudget = TimeSpan.FromMilliseconds(Timing.BudgetMs); // stop starting new writes after this
     private const int ReadTimeoutCapMs = 50;
     private const int MinReportsForRateComparison = 25;
     private const int MaxWrites = 3;
@@ -18,6 +19,24 @@ internal static class LiveCentre
     private const float TargetPercent = StickMath.OffsetWarnPercent;
     private const float MinGainPerUnit = 0.003f;
     private const byte UsbInputReportId = 0x01;
+
+    // What the 800 ms figure does and does not cover. The numbers are the same constants the reads and the measure use.
+    internal static class Timing
+    {
+        internal const int BudgetMs = 800;
+        internal const int RateWindowMs = 150;
+        internal const bool BoundsFeatureReports = false;
+        internal const bool BoundsRollback = false;
+
+        // Opening read, opening measure, the first write's read-back and the re-measure. The budget is checked only
+        // after that write, so these waits always run and they are already longer than 800 ms. Rollback adds another
+        // read and another measure. A feature call that Windows does not answer is not in this number. 800 ms is not
+        // a one-second maximum.
+        internal static int ControlledWaitMsBeforeASecondWriteIsRefused() =>
+            CentreProtocol.MaxReadAttempts * CentreProtocol.ReadResponseDelayMs + RateWindowMs
+            + CentreProtocol.MaxReadAttempts * CentreProtocol.ReadResponseDelayMs + RateWindowMs;
+    }
+
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
     internal readonly record struct StickObservation(

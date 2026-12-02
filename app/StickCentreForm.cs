@@ -500,6 +500,12 @@ sealed class StickCentreForm : Form
 
     private static (string Status, string? BackupPath) RunBackend(Operation operation, bool automatic, string? restorePath)
     {
+        if (automatic)
+        {
+            var running = GameGuard.BeforeOpen();
+            if (running is not null) return (running, null);
+        }
+
         var factory = OpenController;
         if (factory is null)
             return ("Controller access is not available in this build.", null);
@@ -515,9 +521,9 @@ sealed class StickCentreForm : Form
 
         if (automatic)
         {
-            // Nothing that runs by itself may send anything to a pad that is being used.
-            var quiet = PadQuiet.Check(link);
-            if (!quiet.Quiet) return (quiet.Message, null);
+            // Nothing that runs by itself may send anything to a pad that is being used, or while the game is open.
+            var stop = GameGuard.AfterQuiet(link);
+            if (stop is not null) return (stop, null);
         }
 
         if (operation == Operation.Glitch) return (GlitchTest.Run(link).PlainLanguage, null);

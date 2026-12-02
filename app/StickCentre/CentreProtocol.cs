@@ -48,15 +48,15 @@ internal static class CentreProtocol
     private const byte DeviceInfoReportId = 0x20;
     private const int FeatureReportLength = 64;
     private const int CentreDataOffset = 4;
-    private const int MaxReadAttempts = 3;
-    private const int ReadPollMs = 10;
+    internal const int MaxReadAttempts = 3;
+    internal const int ReadPollMs = 10;
 
     // Same check the dualshock-tools reference makes: report 0x81, command 12, mode 2 or 4, status 2.
     private static bool HeaderIsValid(byte[] r) => r[0] == FeatureAnswerReportId && r[1] == 12 && (r[2] == 2 || r[2] == 4) && r[3] == 2;
 
     private static bool IsWriteAcknowledgement(byte[] response) =>
         response[0] == FeatureAnswerReportId && response[1] == 12 && response[2] == 1 && response[3] == 2;
-    private const int ReadResponseDelayMs = 100;
+    internal const int ReadResponseDelayMs = 100;
 
     internal sealed record CalibrationSnapshot(string Model, byte Mode, ushort[] Values);
 
@@ -107,8 +107,9 @@ internal static class CentreProtocol
         var mode = ModeFor(link.Model);
         byte[]? response = null;
         var needed = CentreDataOffset + ValueCount * sizeof(ushort);
-        // The pad answers a read request within a few milliseconds, so the answer is polled every 10 ms for up to 100 ms instead of
-        // always waiting the full 100 ms. A real read now costs a fraction of what it did, which keeps Apply well inside its time budget.
+        // The pad is asked, then the answer is polled every 10 ms for up to 100 ms, and that is tried at most three times.
+        // Those waits are only this loop. HidD_GetFeature itself has no timeout, so a feature call that Windows does not
+        // answer is not capped here, and finishing this read is not what keeps Apply inside one second.
         // Right after a write the pad answers first with the write's own acknowledgement (81 0C 01 02 ...). That reply is not data:
         // keep polling, and if it is still the acknowledgement at the deadline, ask again (at most three times).
         for (var attempt = 0; attempt < MaxReadAttempts; attempt++)

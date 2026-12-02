@@ -247,6 +247,60 @@ internal static class StickCentreTests
         }
     }
 
+    internal static void RunGameSafety(Action<bool, string> check)
+    {
+        var previous = GameGuard.IsCallOfDutyRunning;
+        try
+        {
+            var running = new FakeControllerLink();
+            GameGuard.IsCallOfDutyRunning = () => true;
+            check(GameGuard.BeforeOpen() == GameGuard.AlreadyRunning,
+                "automatic calibration does not start while Call of Duty is running");
+            check(running.SentReports.Count == 0 && running.FeatureReads == 0 && running.InputReads == 0,
+                "a running game is refused before the pad is opened or any feature report is sent");
+
+            GameGuard.IsCallOfDutyRunning = () => false;
+            var idle = new FakeControllerLink();
+            check(GameGuard.BeforeOpen() is null && GameGuard.AfterQuiet(idle) is null,
+                "automatic calibration may continue when Call of Duty is not running and the pad is still");
+            check(idle.SentReports.Count == 0 && idle.FeatureReads == 0 && idle.InputReads > 0,
+                "the quiet check reads input only and sends no feature report");
+
+            var phase = 0;
+            GameGuard.IsCallOfDutyRunning = () => phase > 0;
+            var launched = new FakeControllerLink();
+            check(GameGuard.BeforeOpen() is null, "the check before open still passes if the game is not running yet");
+            phase = 1;
+            check(GameGuard.AfterQuiet(launched) == GameGuard.StartedDuringCheck,
+                "a game that starts during the quiet check stops automatic calibration");
+            check(launched.SentReports.Count == 0 && launched.FeatureReads == 0,
+                "stopping for a game that just started sends no feature report");
+
+            GameGuard.IsCallOfDutyRunning = () => true;
+            var manualRoot = Path.Combine(Path.GetTempPath(), "stick-manual-" + Guid.NewGuid().ToString("N"));
+            var manual = new FakeControllerLink();
+            var manualRun = LiveCentre.Apply(manual, manualRoot);
+            check(manual.SentReports.Count > 0,
+                "manual calibration is not blocked by the game check: " + manualRun.Message);
+            check(manual.SentReports.All(IsAllowedVolatileReport),
+                "manual calibration still uses only the live read and volatile-write framing");
+            try { Directory.Delete(manualRoot, true); } catch (IOException) { }
+
+            var waits = LiveCentre.Timing.ControlledWaitMsBeforeASecondWriteIsRefused();
+            check(LiveCentre.Timing.BudgetMs == 800 && waits > LiveCentre.Timing.BudgetMs,
+                $"the waits that always finish ({waits} ms) are already longer than the 800 ms budget");
+            check(!LiveCentre.Timing.BoundsFeatureReports && !LiveCentre.Timing.BoundsRollback,
+                "the 800 ms budget does not cover feature-report calls or rollback");
+            var withRollback = waits + CentreProtocol.MaxReadAttempts * CentreProtocol.ReadResponseDelayMs + LiveCentre.Timing.RateWindowMs;
+            check(withRollback > 1000,
+                $"read-back, measure and rollback are {withRollback} ms before any USB hang, so 800 ms is not a one-second maximum");
+        }
+        finally
+        {
+            GameGuard.IsCallOfDutyRunning = previous;
+        }
+    }
+
     private static bool IsAllowedVolatileReport(byte[] report) =>
         report.Length >= 3 && report[0] == 0x80 && report[1] == 12
         && (report[2] == 1 && report.Length == 27 || report[2] == 4 && report.Length == 3);
