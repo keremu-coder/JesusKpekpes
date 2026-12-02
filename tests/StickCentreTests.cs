@@ -144,6 +144,64 @@ internal static class StickCentreTests
             var deadRun = LiveCentre.Apply(dead, Path.Combine(root, "dead"));
             check(!deadRun.Success && deadRun.RolledBack && dead.Values.SequenceEqual(deadValues),
                 "values that do not move the reading are undone and reported, not kept");
+
+            var previousGame = AutoApplyGuard.IsGameRunning;
+            try
+            {
+                var quietCalls = 0;
+                AutoApplyGuard.IsGameRunning = () => true;
+                var blocked = AutoApplyGuard.BeforeFeatureReports(() =>
+                {
+                    quietCalls++;
+                    return new PadQuiet.Result(true, "");
+                });
+                check(!blocked.Proceed && quietCalls == 0 && blocked.Message == AutoApplyGuard.AlreadyRunning,
+                    "a running game blocks automatic centre before the quiet check");
+                var gameLink = new FakeControllerLink();
+                var gameApply = LiveCentre.Apply(gameLink, Path.Combine(root, "game"), automatic: true);
+                check(!gameApply.Success && !gameApply.Applied && gameLink.SentReports.Count == 0,
+                    "automatic apply sends no feature report while Call of Duty is running");
+                var manual = LiveCentre.Apply(new FakeControllerLink(), Path.Combine(root, "manual-during-game"), automatic: false);
+                check(manual.Success && manual.Applied,
+                    "manual apply still runs when no automatic path is used, even if the game hook says a game is running: " + manual.Message);
+
+                var phase = 0;
+                AutoApplyGuard.IsGameRunning = () => phase >= 1;
+                var launched = AutoApplyGuard.BeforeFeatureReports(() =>
+                {
+                    phase = 1;
+                    return new PadQuiet.Result(true, "");
+                });
+                check(!launched.Proceed && launched.Message == AutoApplyGuard.StartedDuringCheck,
+                    "a game that starts during the quiet check aborts before a feature report");
+                var lateLink = new FakeControllerLink();
+                var late = LiveCentre.Apply(lateLink, Path.Combine(root, "late-game"), automatic: true);
+                check(!late.Success && lateLink.SentReports.Count == 0,
+                    "automatic apply checks again immediately before the first feature report");
+
+                AutoApplyGuard.IsGameRunning = () => false;
+                var clear = AutoApplyGuard.BeforeFeatureReports(() => new PadQuiet.Result(true, ""));
+                check(clear.Proceed, "automatic centre proceeds when the game is not running and the pad is quiet");
+
+                check(LiveCentre.WriteStartBudgetMs == 800 && LiveCentre.KnownWaitCeilingMs > 1000,
+                    "the 800 ms write budget is not a one-second finish guarantee (ceiling " + LiveCentre.KnownWaitCeilingMs + " ms)");
+                var slow = new FakeControllerLink { LinearGain = 0.0000001, StretchAnswerMs = 250 };
+                var slowValues = (ushort[])slow.Values.Clone();
+                var slowClock = System.Diagnostics.Stopwatch.StartNew();
+                var slowRun = LiveCentre.Apply(slow, Path.Combine(root, "slow"));
+                slowClock.Stop();
+                check(!slowRun.Success && slowRun.RolledBack && slow.Values.SequenceEqual(slowValues),
+                    "a full read-answer window still rolls back when the stick does not move: " + slowRun.Message);
+                check(slowClock.ElapsedMilliseconds > 1000,
+                    "measured worst-case apply including retries, read-back and rollback was " + slowClock.ElapsedMilliseconds + " ms, which is past one second");
+                check(!slowRun.Message.Contains("one second", StringComparison.OrdinalIgnoreCase)
+                    && !slowRun.Message.Contains("800", StringComparison.Ordinal),
+                    "the apply result must not claim the 800 ms budget finished the run");
+            }
+            finally
+            {
+                AutoApplyGuard.IsGameRunning = previousGame;
+            }
         }
         finally
         {

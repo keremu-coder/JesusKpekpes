@@ -142,10 +142,65 @@ static class CodProfile
         return sb.ToString();
     }
 
-    public static string? Folder()
+    public readonly record struct CodFolders(string? Active, string Reason);
+
+    public static string? Folder() => Discover().Active;
+
+    /// <summary>
+    /// The players folder to edit, or none. Local Documents and OneDrive Documents are both looked at.
+    /// A folder counts only when it exists and contains an options file. Two such folders is a conflict:
+    /// nothing is returned, so the caller cannot write to the wrong one.
+    /// </summary>
+    public static CodFolders Discover() => Discover(DocumentRoots());
+
+    public static IEnumerable<string> DocumentRoots()
     {
-        var dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Call of Duty", "players");
-        return Directory.Exists(dir) ? dir : null;
+        var list = new List<string>();
+        void Add(string? path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return;
+            try
+            {
+                var full = Path.GetFullPath(path);
+                if (!list.Contains(full, StringComparer.OrdinalIgnoreCase)) list.Add(full);
+            }
+            catch (Exception)
+            {
+                // A broken path is skipped. It is never written.
+            }
+        }
+
+        Add(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments));
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (!string.IsNullOrWhiteSpace(profile)) Add(Path.Combine(profile, "Documents"));
+        foreach (var key in new[] { "OneDrive", "OneDriveConsumer", "OneDriveCommercial" })
+        {
+            var root = Environment.GetEnvironmentVariable(key);
+            if (!string.IsNullOrWhiteSpace(root)) Add(Path.Combine(root, "Documents"));
+        }
+        return list;
+    }
+
+    internal static CodFolders Discover(IEnumerable<string?> roots)
+    {
+        var hits = new List<string>();
+        foreach (var root in roots)
+        {
+            if (string.IsNullOrWhiteSpace(root)) continue;
+            string dir;
+            try { dir = Path.GetFullPath(Path.Combine(root, "Call of Duty", "players")); }
+            catch (Exception) { continue; }
+            if (!Directory.Exists(dir)) continue;
+            string[] options;
+            try { options = Directory.GetFiles(dir, "options*.cst"); }
+            catch (Exception) { continue; }
+            if (options.Length == 0) continue;
+            if (!hits.Contains(dir, StringComparer.OrdinalIgnoreCase)) hits.Add(dir);
+        }
+        if (hits.Count == 1) return new CodFolders(hits[0], "");
+        if (hits.Count == 0)
+            return new CodFolders(null, "No Call of Duty options file was found in Documents\\Call of Duty\\players or in OneDrive Documents.\r\nStart the game once, close it, and try again. Nothing was changed.");
+        return new CodFolders(null, "More than one Call of Duty players folder has options files, so nothing was changed:\r\n" + string.Join("\r\n", hits));
     }
 
     public static string[] Files()

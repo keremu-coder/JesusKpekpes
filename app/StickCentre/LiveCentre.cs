@@ -7,10 +7,12 @@ namespace JesusKpekpes;
 // The caller owns the short-lived IControllerLink; this class never disposes it.
 internal static class LiveCentre
 {
-    // Time: one 100 ms response wait to read, one 150 ms window to measure, then about 250 ms per write (100 ms wait plus a window).
-    // Typical run is two writes, about 0.75 s; the budget stops a third write if the run is already long.
+    // The 800 ms figure only stops a new write from starting. It is not a promise that Apply finishes within one second.
+    // Validate, each read-back and a rollback can each wait ReadAnswerCeilingMs, and each measure window is extra.
+    // A Windows HID feature call can also block inside the driver for longer than any of these waits.
+    internal const int WriteStartBudgetMs = 800;
     private static readonly TimeSpan RateWindow = TimeSpan.FromMilliseconds(150);
-    private static readonly TimeSpan TimeBudget = TimeSpan.FromMilliseconds(800); // stop starting new writes after this
+    private static readonly TimeSpan TimeBudget = TimeSpan.FromMilliseconds(WriteStartBudgetMs);
     private const int ReadTimeoutCapMs = 50;
     private const int MinReportsForRateComparison = 25;
     private const int MaxWrites = 3;
@@ -44,17 +46,18 @@ internal static class LiveCentre
 
     private sealed record BackupFile(int SchemaVersion, string Model, byte Mode, DateTime CreatedUtc, ushort[] Values);
 
-    /// <summary>
-    /// Closed-loop volatile centre correction. Measure; back up; step each off-centre axis by a bounded amount sized from the measured
-    /// offset; read the values back; re-measure; learn from the result how far one unit moves the reading (and in which direction);
-    /// finish the correction. At most three writes, each clamped, all in memory only. Any surprise (bad read-back, a slower report
-    /// rate, a centre that moved farther away, an axis that does not respond) puts the original values back and verifies them.
-    /// </summary>
-    internal static OperationResult Apply(IControllerLink link, string backupDirectory)
+    internal static int KnownWaitCeilingMs =>
+        (1 + MaxWrites + 1) * CentreProtocol.ReadAnswerCeilingMs
+        + (1 + MaxWrites + 1) * (int)RateWindow.TotalMilliseconds;
+
+    internal static OperationResult Apply(IControllerLink link, string backupDirectory, bool automatic = false)
     {
         ArgumentNullException.ThrowIfNull(link);
         if (string.IsNullOrWhiteSpace(backupDirectory))
             return Fail("Choose a backup folder before applying calibration.");
+        // Last look before the first feature report. The quiet check has already finished when this is the automatic path.
+        if (automatic && AutoApplyGuard.IsGameRunning())
+            return Fail(AutoApplyGuard.AlreadyRunning);
 
         Measurement? before = null;
         string? backupPath = null;

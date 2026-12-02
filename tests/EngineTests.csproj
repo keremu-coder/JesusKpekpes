@@ -28,6 +28,7 @@
     <Compile Include="..\app\StickCentre\GlitchTest.cs" Link="StickCentre\GlitchTest.cs" />
     <Compile Include="..\app\StickCentre\HidRules.cs" Link="StickCentre\HidRules.cs" />
     <Compile Include="..\app\StickCentre\PadQuiet.cs" Link="StickCentre\PadQuiet.cs" />
+    <Compile Include="..\app\StickCentre\AutoApplyGuard.cs" Link="StickCentre\AutoApplyGuard.cs" />
     <Using Include="JesusKpekpes" />
     <Using Include="JesusKpekpes.Setup" />
   </ItemGroup>

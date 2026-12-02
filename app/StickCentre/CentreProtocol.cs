@@ -58,6 +58,12 @@ internal static class CentreProtocol
         response[0] == FeatureAnswerReportId && response[1] == 12 && response[2] == 1 && response[3] == 2;
     private const int ReadResponseDelayMs = 100;
 
+    /// <summary>
+    /// Upper bound of the sleeps in one live read: three attempts, each allowed to poll for ReadResponseDelayMs.
+    /// This is not an Apply finish time. The driver can block longer on the USB feature call itself.
+    /// </summary>
+    internal static int ReadAnswerCeilingMs => MaxReadAttempts * ReadResponseDelayMs;
+
     internal sealed record CalibrationSnapshot(string Model, byte Mode, ushort[] Values);
 
     internal static byte ModeFor(string model) => model switch
@@ -107,10 +113,9 @@ internal static class CentreProtocol
         var mode = ModeFor(link.Model);
         byte[]? response = null;
         var needed = CentreDataOffset + ValueCount * sizeof(ushort);
-        // The pad answers a read request within a few milliseconds, so the answer is polled every 10 ms for up to 100 ms instead of
-        // always waiting the full 100 ms. A real read now costs a fraction of what it did, which keeps Apply well inside its time budget.
-        // Right after a write the pad answers first with the write's own acknowledgement (81 0C 01 02 ...). That reply is not data:
-        // keep polling, and if it is still the acknowledgement at the deadline, ask again (at most three times).
+        // The pad usually answers within a few milliseconds, so the answer is polled every 10 ms and stops at ReadResponseDelayMs
+        // instead of always sleeping the whole window. That shortens the common case. It does not cap USB driver timeouts,
+        // and three attempts can still use the full ReadAnswerCeilingMs before a read fails or succeeds.
         for (var attempt = 0; attempt < MaxReadAttempts; attempt++)
         {
             if (!link.SendFeatureReport([FeatureCommandReportId, 12, mode]))

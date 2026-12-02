@@ -54,12 +54,13 @@ sealed class CodForm : Form
 
     void Preview()
     {
-        var files = CodProfile.Files();
-        if (files.Length == 0)
+        var found = CodProfile.Discover();
+        if (found.Active is null)
         {
-            _out.Text = "No Call of Duty options file was found in Documents\\Call of Duty\\players.\r\nStart the game once, close it, and try again. Nothing was changed.";
+            _out.Text = found.Reason;
             return;
         }
+        var files = CodProfile.Files();
         var hz = CodProfile.PrimaryRefreshHz();
         var text = new System.Text.StringBuilder("What will change. Nothing has been written yet.\r\n\r\n");
         foreach (var file in files)
@@ -72,8 +73,10 @@ sealed class CodForm : Form
 
     void Apply()
     {
+        var found = CodProfile.Discover();
+        if (found.Active is null) { _out.Text = found.Reason; return; }
         var files = CodProfile.Files();
-        if (files.Length == 0) { Preview(); return; }
+        if (files.Length == 0) { _out.Text = found.Reason; return; }
         if (CodProfile.GameRunning())
         {
             _out.Text = "The game is open. It rewrites this file when it closes and would undo our changes. Close the game, then press Apply again.";
@@ -104,6 +107,8 @@ sealed class CodForm : Form
 
     void Undo()
     {
+        var found = CodProfile.Discover();
+        if (found.Active is null) { _out.Text = found.Reason; return; }
         if (CodProfile.GameRunning())
         {
             _out.Text = "The game is open. Close it, then press Undo again.";

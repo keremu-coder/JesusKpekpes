@@ -30,6 +30,97 @@ StickCentreTests.RunCalibration(Check);
 StickCentreTests.RunSave(Check);
 #endif
 
+CodFolderChecks();
+SampleRateChecks();
+
+static void CodFolderChecks()
+{
+    var root = Path.Combine(Path.GetTempPath(), "kpk-cod-" + Guid.NewGuid().ToString("N"));
+    var local = Path.Combine(root, "local");
+    var cloud = Path.Combine(root, "onedrive");
+    try
+    {
+        Check(CodProfile.Discover([local, cloud]).Active is null, "neither Documents folder is edited when both are missing");
+        Directory.CreateDirectory(Path.Combine(local, "Call of Duty", "players"));
+        Check(CodProfile.Discover([local]).Active is null, "a players directory with no options file is not edited");
+        File.WriteAllText(Path.Combine(local, "Call of Duty", "players", "options.3.cod24.cst"), "Volume@0;1;2 = 1.000000\n");
+        var onlyLocal = CodProfile.Discover([local, cloud]);
+        Check(onlyLocal.Active is not null && onlyLocal.Active.Contains("local", StringComparison.Ordinal), "local-only options are selected");
+        Directory.CreateDirectory(Path.Combine(cloud, "Call of Duty", "players"));
+        var stillLocal = CodProfile.Discover([local, cloud]);
+        Check(stillLocal.Active == onlyLocal.Active, "an empty OneDrive players directory does not create a conflict");
+        File.WriteAllText(Path.Combine(cloud, "Call of Duty", "players", "options.3.cod24.cst"), "Volume@0;1;2 = 0.500000\n");
+        var both = CodProfile.Discover([local, cloud]);
+        Check(both.Active is null && both.Reason.Contains("nothing was changed", StringComparison.OrdinalIgnoreCase),
+            "two options files are a conflict and neither is edited");
+        File.Delete(Path.Combine(local, "Call of Duty", "players", "options.3.cod24.cst"));
+        var onlyCloud = CodProfile.Discover([local, cloud]);
+        Check(onlyCloud.Active is not null && onlyCloud.Active.Contains("onedrive", StringComparison.Ordinal), "OneDrive-only options are selected");
+        var doubled = CodProfile.Discover([cloud, Path.GetFullPath(cloud)]);
+        Check(doubled.Active == onlyCloud.Active, "the same path seen twice is one folder, not a conflict");
+    }
+    finally
+    {
+        try { Directory.Delete(root, true); } catch (IOException) { }
+    }
+}
+
+static void SampleRateChecks()
+{
+    static float Rms(float[] data)
+    {
+        double sum = 0;
+        var start = data.Length / 2;
+        for (var i = start; i < data.Length; i++) sum += data[i] * data[i];
+        return MathF.Sqrt((float)(sum / (data.Length - start)));
+    }
+
+    static float Boost(int rate)
+    {
+        var n = rate / 5;
+        var left = new float[n];
+        for (var i = 0; i < n; i++) left[i] = MathF.Sin(2f * MathF.PI * 3400f * i / rate) * 0.05f;
+        var dry = Rms(left);
+        var right = new float[n];
+        Mix.Process(new MixPlan(Preset.Drop, Route.Stereo, 100, 100, ""), left, right, sampleRate: rate);
+        return Rms(left) / dry;
+    }
+
+    var at441 = Boost(44100);
+    var at48 = Boost(48000);
+    var at96 = Boost(96000);
+    var at192 = Boost(192000);
+    Check(at48 > 1.15f, $"a 3.4 kHz tone at 48 kHz should be raised by the Drop curve, gain {at48:0.00}");
+    Check(Math.Abs(at441 / at48 - 1f) < 0.2f, $"44.1 kHz filter gain {at441:0.00} drifted from 48 kHz {at48:0.00}");
+    Check(Math.Abs(at96 / at48 - 1f) < 0.2f, $"96 kHz filter gain {at96:0.00} drifted from 48 kHz {at48:0.00}");
+    Check(Math.Abs(at192 / at48 - 1f) < 0.25f, $"192 kHz filter gain {at192:0.00} drifted from 48 kHz {at48:0.00}");
+
+    static float Lift(int rate)
+    {
+        var n = rate / 2;
+        var on = new float[n];
+        var off = new float[n];
+        var at = n / 5;
+        var len = Math.Max(8, (int)(rate * 0.032f));
+        for (var i = 0; i < len && at + i < n; i++)
+        {
+            var env = MathF.Sin(i / (float)len * MathF.PI);
+            var sample = MathF.Sin(2f * MathF.PI * 180f * (at + i) / rate) * 0.03f * env;
+            on[at + i] = sample;
+            off[at + i] = sample;
+        }
+        TuneEngine.CompressLinked([on, new float[n]], rate, 100);
+        TuneEngine.CompressLinked([off, new float[n]], rate, 0);
+        return Energy(on, at, len) / MathF.Max(1e-12f, Energy(off, at, len));
+    }
+
+    foreach (var rate in new[] { 44100, 48000, 96000, 192000 })
+    {
+        var lift = Lift(rate);
+        Check(lift > 1.4f, $"a 32 ms step at {rate} Hz must still be lifted when the detector uses that rate, kept {lift:0.00}x");
+    }
+}
+
 var click = Empty(4000);
 for (var i = 2000; i < 2120; i++)
 {

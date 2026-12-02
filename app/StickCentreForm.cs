@@ -504,6 +504,9 @@ sealed class StickCentreForm : Form
         if (factory is null)
             return ("Controller access is not available in this build.", null);
 
+        if (automatic && AutoApplyGuard.IsGameRunning())
+            return (AutoApplyGuard.AlreadyRunning, null);
+
         IControllerLink? opened;
         try { opened = factory(); }
         catch (Exception ex) { return (ex.Message, null); }
@@ -515,9 +518,9 @@ sealed class StickCentreForm : Form
 
         if (automatic)
         {
-            // Nothing that runs by itself may send anything to a pad that is being used.
-            var quiet = PadQuiet.Check(link);
-            if (!quiet.Quiet) return (quiet.Message, null);
+            // Input reports only. A game that starts during this read aborts before LiveCentre sends a feature report.
+            var gate = AutoApplyGuard.BeforeFeatureReports(() => PadQuiet.Check(link));
+            if (!gate.Proceed) return (gate.Message, null);
         }
 
         if (operation == Operation.Glitch) return (GlitchTest.Run(link).PlainLanguage, null);
@@ -541,7 +544,7 @@ sealed class StickCentreForm : Form
 
         if (operation == Operation.Apply)
         {
-            var applied = LiveCentre.Apply(link, BackupDirectory);
+            var applied = LiveCentre.Apply(link, BackupDirectory, automatic);
             return (applied.Message, applied.BackupPath);
         }
 
