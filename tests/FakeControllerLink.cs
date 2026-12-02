@@ -39,6 +39,7 @@ internal sealed class FakeControllerLink : IControllerLink
     public byte[]? ReadInputReport(int timeoutMs)
     {
         InputReads++;
+        OnInput?.Invoke();
         Pause(SlowAfterWrite && VolatileWrites > 0 ? 8.0 : 2.0);
         var rightX = LinearGain != 0
             ? (byte)Math.Clamp(Math.Round(127.5 + 6.5 + LinearGain * (Values[RightXIndex] - 2000)), 0, 255)
@@ -78,6 +79,17 @@ internal sealed class FakeControllerLink : IControllerLink
             return reply;
         }
         if (reportId != 0x81) return null;
+        if (StretchAnswerMs > 0)
+        {
+            if (_stretchStart == 0) _stretchStart = System.Diagnostics.Stopwatch.GetTimestamp();
+            if (System.Diagnostics.Stopwatch.GetElapsedTime(_stretchStart).TotalMilliseconds < StretchAnswerMs)
+            {
+                var wait = new byte[64];
+                wait[0] = 0x81; wait[1] = 12; wait[2] = 1; wait[3] = 2;
+                return wait;
+            }
+            _stretchStart = 0;
+        }
         if (AckAfterWrite && _ackPending)
         {
             _ackPending = false;
@@ -108,6 +120,9 @@ internal sealed class FakeControllerLink : IControllerLink
     // Real DualSense Edge behaviour: the first answer after a write is the write's own acknowledgement, not calibration data.
     public bool AckAfterWrite { get; set; }
     private bool _ackPending;
+    internal Action? OnInput { get; set; }
+    internal int StretchAnswerMs { get; set; }
+    private long _stretchStart;
 
     // The pad's own 0x82/0x83 stick calibration, as the dualshock-tools reference describes it.
     internal enum CalibrationEffect { None, Fixed, Worse }

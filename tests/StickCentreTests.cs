@@ -268,10 +268,9 @@ internal static class StickCentreTests
 
             var phase = 0;
             GameGuard.IsCallOfDutyRunning = () => phase > 0;
-            var launched = new FakeControllerLink();
-            check(GameGuard.BeforeOpen() is null, "the check before open still passes if the game is not running yet");
-            phase = 1;
-            check(GameGuard.AfterQuiet(launched) == GameGuard.StartedDuringCheck,
+            var launched = new FakeControllerLink { OnInput = () => phase = 1 };
+            check(GameGuard.BeforeOpen() is null && phase == 0, "the check before open still passes if the game is not running yet");
+            check(GameGuard.AfterQuiet(launched) == GameGuard.StartedDuringCheck && phase == 1 && launched.InputReads > 0,
                 "a game that starts during the quiet check stops automatic calibration");
             check(launched.SentReports.Count == 0 && launched.FeatureReads == 0,
                 "stopping for a game that just started sends no feature report");
@@ -294,6 +293,22 @@ internal static class StickCentreTests
             var withRollback = waits + CentreProtocol.MaxReadAttempts * CentreProtocol.ReadResponseDelayMs + LiveCentre.Timing.RateWindowMs;
             check(withRollback > 1000,
                 $"read-back, measure and rollback are {withRollback} ms before any USB hang, so 800 ms is not a one-second maximum");
+
+            GameGuard.IsCallOfDutyRunning = () => false;
+            var slowRoot = Path.Combine(Path.GetTempPath(), "stick-slow-" + Guid.NewGuid().ToString("N"));
+            var slow = new FakeControllerLink { LinearGain = 0.0000001, StretchAnswerMs = 250 };
+            var slowValues = (ushort[])slow.Values.Clone();
+            var slowClock = System.Diagnostics.Stopwatch.StartNew();
+            var slowRun = LiveCentre.Apply(slow, slowRoot);
+            slowClock.Stop();
+            check(!slowRun.Success && slowRun.RolledBack && slow.Values.SequenceEqual(slowValues),
+                "a full read-answer window still rolls back when the stick does not move: " + slowRun.Message);
+            check(slowClock.ElapsedMilliseconds > 1000,
+                "measured worst-case apply including retries, read-back and rollback was " + slowClock.ElapsedMilliseconds + " ms, which is past one second");
+            check(!slowRun.Message.Contains("one second", StringComparison.OrdinalIgnoreCase)
+                && !slowRun.Message.Contains("800", StringComparison.Ordinal),
+                "the apply result must not claim the 800 ms budget finished the run");
+            try { Directory.Delete(slowRoot, true); } catch (IOException) { }
         }
         finally
         {

@@ -333,6 +333,16 @@ Check(open.NewText.Contains("MaxFpsInGame@0;13305;58861 = 0"), "no monitor rate 
         Directory.CreateDirectory(Path.Combine(empty, "Call of Duty", "players"));
         var noFile = CodProfile.ChoosePlayersFolder(CodProfile.Inspect(CodProfile.DocumentRoots()));
         Check(noFile.Path is null, "a players folder with no options file is not edited");
+        CodProfile.DocumentRootsOverride = () => [bothA, bothB];
+        var shown = CodProfile.EditingBlocked();
+        Check(shown is not null && shown.Contains("disagree", StringComparison.Ordinal) && !shown.Contains("was not found", StringComparison.OrdinalIgnoreCase),
+            "two folders are described as a conflict, not as a missing file: " + shown);
+        CodProfile.DocumentRootsOverride = () => [onlyLocal];
+        Check(CodProfile.EditingBlocked() is null, "one players folder is not blocked");
+        CodProfile.DocumentRootsOverride = () => [empty];
+        var missing = CodProfile.EditingBlocked();
+        Check(missing is not null && missing.Contains("Nothing was changed", StringComparison.Ordinal),
+            "a missing folder says nothing was changed: " + missing);
     }
     finally
     {

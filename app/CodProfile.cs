@@ -189,6 +189,19 @@ static class CodProfile
             : "The Call of Duty options files disagree, so none was edited.");
     }
 
+    /// <summary>
+    /// Null when exactly one players folder should be edited. Otherwise the sentence to show.
+    /// A conflict is not described as a missing file, and nothing is written in either case.
+    /// </summary>
+    internal static string? EditingBlocked()
+    {
+        var found = ChoosePlayersFolder(Inspect(DocumentRoots()));
+        if (found.Path is not null) return null;
+        return found.Reason.Contains("edited", StringComparison.OrdinalIgnoreCase)
+            ? found.Reason
+            : found.Reason + "\r\nStart the game once, close it, and try again. Nothing was changed.";
+    }
+
     internal static List<(string Path, string Fingerprint)> Inspect(IEnumerable<string> roots)
     {
         var found = new List<(string, string)>();
