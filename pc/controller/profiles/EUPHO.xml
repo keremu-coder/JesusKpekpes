@@ -39,7 +39,7 @@
   <LSDeadZone>0</LSDeadZone>
   <RSDeadZone>0</RSDeadZone>
   <LSAntiDeadZone>24</LSAntiDeadZone>
-  <RSAntiDeadZone>12</RSAntiDeadZone>
+  <RSAntiDeadZone>0</RSAntiDeadZone>
   <LSMaxZone>58</LSMaxZone>
   <RSMaxZone>55</RSMaxZone>
   <LSVerticalScale>151</LSVerticalScale>
