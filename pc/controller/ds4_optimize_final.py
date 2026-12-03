@@ -203,9 +203,9 @@ def tuned_was_edited(out):
         return True   # no record of writing it -> treat it as the user's file
 
 # The aim fix. Deadzone is never raised.
-# The previous curve was hot enough at the start to carry the crosshair past the target.
-# This one is only a little quicker than the original in that first part, then identical,
-# and anti-deadzone stays 0 so nothing jumps.
+# The right-stick curve matches the tuned profile: a little softer in the first
+# part than the previous one, then the same, so a small correction does not
+# carry past the target. Radial anti-deadzone is 12, as in that profile.
 # ADS is a full press the moment L2 moves: the instant curve, no ramp.
 # Anti-snapback is off. Its numbers are 256 and 0 ms so a later toggle
 # cannot hold a tracking correction.
@@ -218,8 +218,8 @@ AIM = (
     ("RSAntiSnapback", "False"),
     ("RSAntiSnapbackDelta", "256"),
     ("RSAntiSnapbackTimeout", "0"),
-    ("RSAntiDeadZone", "0"),
-    ("RSOutputCurveCustom", "0.00000, 0.06450, 0.12120, 0.18144, 0.24418, 0.30740, 0.37202, 0.44200, 0.51700, 0.59200, 0.66600, 0.74400, 0.80538, 0.86675, 0.91150, 0.93900, 0.95300, 0.96600, 0.97600, 0.98400, 0.99050, 0.99500, 0.99800, 1.00000"),
+    ("RSAntiDeadZone", "12"),
+    ("RSOutputCurveCustom", "0.00000, 0.05300, 0.11200, 0.17400, 0.23700, 0.30200, 0.37000, 0.44200, 0.51700, 0.59200, 0.66600, 0.74400, 0.80538, 0.86675, 0.91150, 0.93900, 0.95300, 0.96600, 0.97600, 0.98400, 0.99050, 0.99500, 0.99800, 1.00000"),
     ("L2AntiDeadZone", "100"),
     ("L2MaxZone", "1"),
     ("L2OutputCurveMode", "custom"),
@@ -233,7 +233,7 @@ AIM = (
 RS_AXIS = (
     ("MaxZoneX", "93"),
     ("AntiDeadZoneX", "15"),
-    ("MaxZoneY", "92"),
+    ("MaxZoneY", "91"),
     ("AntiDeadZoneY", "15"),
     ("MaxOutputX", "99"),
     ("MaxOutputY", "100"),
@@ -242,10 +242,10 @@ RS_AXIS = (
 def apply_aim(root, skip=()):
     """A little more stick response without sailing past the target, and instant ADS.
 
-    Deadzone is never raised. Right-stick anti-deadzone stays 0. The start of
-    the stick curve is only slightly quicker than the original, then the same,
-    so a correction does not carry past the head. L2 is a full press as soon
-    as it moves. Right-stick anti-snapback is off (256, 0 ms).
+    Deadzone is never raised. Right-stick radial anti-deadzone is 12. The start of
+    the stick curve matches the tuned profile, a little softer than the previous
+    one, then the same. L2 is a full press as soon as it moves. Right-stick
+    anti-snapback is off (256, 0 ms).
     A setting the person passed on the command line (listed in skip) is left as they asked.
     """
     n = 0
@@ -262,8 +262,8 @@ def apply_aim(root, skip=()):
 def apply_rs_axis(root):
     """Set the right-stick axis tab only. The left stick is not touched.
 
-    The stick stays Radial. Axis anti-deadzone is 14 on X and 15 on Y.
-    The max zones are unchanged.
+    The stick stays Radial. Axis anti-deadzone is 15 on X and 15 on Y.
+    Y max zone is 91. X max zone is 93.
     """
     n = 0
     old_type = _set(root, "RSDeadZoneType", "Radial")

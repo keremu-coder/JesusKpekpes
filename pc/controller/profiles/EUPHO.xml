@@ -39,7 +39,7 @@
   <LSDeadZone>0</LSDeadZone>
   <RSDeadZone>0</RSDeadZone>
   <LSAntiDeadZone>24</LSAntiDeadZone>
-  <RSAntiDeadZone>0</RSAntiDeadZone>
+  <RSAntiDeadZone>12</RSAntiDeadZone>
   <LSMaxZone>58</LSMaxZone>
   <RSMaxZone>55</RSMaxZone>
   <LSVerticalScale>151</LSVerticalScale>
@@ -53,10 +53,10 @@
   <LSAxialDeadOptions>
     <DeadZoneX>0</DeadZoneX>
     <DeadZoneY>0</DeadZoneY>
-    <MaxZoneX>55</MaxZoneX>
+    <MaxZoneX>50</MaxZoneX>
     <MaxZoneY>99</MaxZoneY>
-    <AntiDeadZoneX>3</AntiDeadZoneX>
-    <AntiDeadZoneY>0</AntiDeadZoneY>
+    <AntiDeadZoneX>16</AntiDeadZoneX>
+    <AntiDeadZoneY>8</AntiDeadZoneY>
     <MaxOutputX>100</MaxOutputX>
     <MaxOutputY>100</MaxOutputY>
   </LSAxialDeadOptions>
@@ -64,7 +64,7 @@
     <DeadZoneX>0</DeadZoneX>
     <DeadZoneY>0</DeadZoneY>
     <MaxZoneX>93</MaxZoneX>
-    <MaxZoneY>92</MaxZoneY>
+    <MaxZoneY>91</MaxZoneY>
     <AntiDeadZoneX>15</AntiDeadZoneX>
     <AntiDeadZoneY>15</AntiDeadZoneY>
     <MaxOutputX>99</MaxOutputX>
@@ -100,7 +100,7 @@
   <SZMaxZone>100</SZMaxZone>
   <SXAntiDeadZone>7.000000000000001</SXAntiDeadZone>
   <SZAntiDeadZone>7.000000000000001</SZAntiDeadZone>
-  <Sensitivity>1.51|1.23|1.07|1.12|1.52|1.92</Sensitivity>
+  <Sensitivity>1.51|1.23|1.07|1.07|1.52|1.92</Sensitivity>
   <ChargingType>0</ChargingType>
   <MouseAcceleration>False</MouseAcceleration>
   <ButtonMouseVerticalScale>330</ButtonMouseVerticalScale>
@@ -178,7 +178,7 @@
   <LSOutputCurveMode>custom</LSOutputCurveMode>
   <LSOutputCurveCustom>0.000, 0.550, 0.850, 0.960, 1.000</LSOutputCurveCustom>
   <RSOutputCurveMode>custom</RSOutputCurveMode>
-  <RSOutputCurveCustom>0.00000, 0.06450, 0.12120, 0.18144, 0.24418, 0.30740, 0.37202, 0.44200, 0.51700, 0.59200, 0.66600, 0.74400, 0.80538, 0.86675, 0.91150, 0.93900, 0.95300, 0.96600, 0.97600, 0.98400, 0.99050, 0.99500, 0.99800, 1.00000</RSOutputCurveCustom>
+  <RSOutputCurveCustom>0.00000, 0.05300, 0.11200, 0.17400, 0.23700, 0.30200, 0.37000, 0.44200, 0.51700, 0.59200, 0.66600, 0.74400, 0.80538, 0.86675, 0.91150, 0.93900, 0.95300, 0.96600, 0.97600, 0.98400, 0.99050, 0.99500, 0.99800, 1.00000</RSOutputCurveCustom>
   <LSSquareStick>True</LSSquareStick>
   <RSSquareStick>False</RSSquareStick>
   <SquareStickRoundness>200</SquareStickRoundness>
@@ -225,7 +225,7 @@
   <R2OutputCurveMode>custom</R2OutputCurveMode>
   <R2OutputCurveCustom>0.00, 1.00, 0.00, 1.00</R2OutputCurveCustom>
   <SXOutputCurveMode>custom</SXOutputCurveMode>
-  <SXOutputCurveCustom>0.00, 0.45, 0.35, 1.00</SXOutputCurveCustom>
+  <SXOutputCurveCustom>0.00, 0.47, 0.36, 1.00</SXOutputCurveCustom>
   <SZOutputCurveMode>custom</SZOutputCurveMode>
   <SZOutputCurveCustom>0.00, 0.70, 0.22, 1.00</SZOutputCurveCustom>
   <TrackballMode>False</TrackballMode>
