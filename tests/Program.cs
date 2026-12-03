@@ -1162,6 +1162,18 @@ static float TuneGap(string bin, int mode, float hit, int rate, float loud, floa
     Check(Updater.Pick(All(Rel("v1.0.10", from: "https://example.com/")), now) is null, "files from another site must be refused");
     Check(Updater.Pick("not json", now) is null && Updater.Pick("{}", now) is null && Updater.Pick("[]", now) is null, "bad answers mean no update");
 
+    var v4 = System.Net.IPAddress.Parse("1.2.3.4");
+    var v6 = System.Net.IPAddress.Parse("2001:db8::1");
+    var ordered = Updater.InternetFirst([v6, v4]);
+    Check(ordered[0].Equals(v4) && ordered[1].Equals(v6), "the update check tries IPv4 before a broken IPv6 route");
+    var feed = "<entry><link href=\"https://github.com/keremu-coder/JesusKpekpes/releases/tag/v1.0.34\"/></entry>"
+        + "<entry><link href=\"https://github.com/keremu-coder/JesusKpekpes/releases/tag/v1.0.33\"/></entry>"
+        + "<entry><link href=\"https://github.com/keremu-coder/JesusKpekpes/releases/tag/build-93e778f\"/></entry>";
+    var fromFeed = Updater.FromFeed(feed, new Version(1, 0, 33));
+    Check(fromFeed is not null && fromFeed.Version == new Version(1, 0, 34) && fromFeed.ZipUrl.EndsWith("/v1.0.34/" + Updater.ZipName) && fromFeed.SumsUrl.Contains(Updater.SumsName),
+        "when the API is blocked, the public releases page still names the newer version");
+    Check(Updater.FromFeed(feed, new Version(1, 0, 34)) is null && Updater.FromFeed("", new Version(1, 0, 0)) is null, "the feed does not offer the running version or an empty page");
+
     var line = new string('a', 64);
     var sums = line + "  " + Updater.ZipName + "\r\n" + new string('b', 64) + " *other.zip\r\n";
     Check(Updater.HashFor(sums, Updater.ZipName) == line.ToUpperInvariant() && Updater.HashFor(sums, "other.zip") == new string('B', 64), "the checksum should be read for each file");

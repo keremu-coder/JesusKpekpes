@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
 using System.Text.RegularExpressions;
@@ -246,18 +248,83 @@ static class Updater
     /// <summary>The newest release newer than this copy, or why the check could not be made.</summary>
     public static async Task<(Found? Update, string? Problem)> Check(Version current)
     {
+        using var client = Open();
         try
         {
-            using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(12) };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("JesusKpekpes-updater");
-            client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
             var json = await client.GetStringAsync("https://api.github.com/repos/" + Repo + "/releases?per_page=40");
             return (Pick(json, current), null);
         }
         catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException or IOException)
         {
-            return (null, "Could not reach GitHub to look for an update.");
+            try
+            {
+                // api.github.com is blocked on some lines. The public releases page is the same list.
+                var feed = await client.GetStringAsync("https://github.com/" + Repo + "/releases.atom");
+                return (FromFeed(feed, current), null);
+            }
+            catch (Exception again) when (again is HttpRequestException or OperationCanceledException or IOException)
+            {
+                return (null, "Could not reach GitHub to look for an update.");
+            }
         }
+    }
+
+    // IPv4 first. A broken IPv6 route to GitHub otherwise uses the whole timeout and the check fails.
+    internal static IPAddress[] InternetFirst(IPAddress[] addresses) =>
+        addresses.OrderBy(address => address.AddressFamily == AddressFamily.InterNetwork ? 0 : 1).ToArray();
+
+    /// <summary>The newest plain release in GitHub's public feed. The download names are the ones this program publishes.</summary>
+    internal static Found? FromFeed(string feed, Version current)
+    {
+        if (string.IsNullOrWhiteSpace(feed)) return null;
+        var floor = Normalize(current);
+        Found? best = null;
+        foreach (Match match in Regex.Matches(feed, @"releases/tag/(v?\d{1,4}\.\d{1,4}\.\d{1,4})"))
+        {
+            var tag = match.Groups[1].Value;
+            var version = ParseVersion(tag);
+            if (version is null || version <= floor) continue;
+            if (best is not null && version <= best.Version) continue;
+            var releaseTag = tag.StartsWith('v') ? tag : "v" + tag;
+            best = new Found(version, releaseTag, DownloadPrefix + releaseTag + "/" + ZipName, DownloadPrefix + releaseTag + "/" + SumsName);
+        }
+        return best;
+    }
+
+    static HttpClient Open()
+    {
+        var handler = new SocketsHttpHandler
+        {
+            ConnectTimeout = TimeSpan.FromSeconds(5),
+            AutomaticDecompression = DecompressionMethods.All,
+            ConnectCallback = async (context, token) =>
+            {
+                var found = await Dns.GetHostAddressesAsync(context.DnsEndPoint.Host, token);
+                Exception? last = null;
+                foreach (var address in InternetFirst(found))
+                {
+                    if (token.IsCancellationRequested) break;
+                    var socket = new Socket(address.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+                    try
+                    {
+                        using var limit = CancellationTokenSource.CreateLinkedTokenSource(token);
+                        limit.CancelAfter(TimeSpan.FromSeconds(5));
+                        await socket.ConnectAsync(new IPEndPoint(address, context.DnsEndPoint.Port), limit.Token);
+                        return new NetworkStream(socket, ownsSocket: true);
+                    }
+                    catch (Exception ex) when (ex is SocketException or OperationCanceledException or IOException)
+                    {
+                        last = ex;
+                        socket.Dispose();
+                    }
+                }
+                throw last ?? new HttpRequestException("Could not connect to " + context.DnsEndPoint.Host + ".");
+            }
+        };
+        var client = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(20) };
+        client.DefaultRequestHeaders.UserAgent.ParseAdd("JesusKpekpes-updater");
+        client.DefaultRequestHeaders.Accept.ParseAdd("application/vnd.github+json");
+        return client;
     }
 
     /// <summary>Downloads, checks and unpacks the release, and proves the new program starts. Changes nothing outside the work folder.</summary>
