@@ -123,6 +123,8 @@ Each AI takes one letter. Only edit the files you own.
 
 - 2026-11-26, Package C/D/E (all packages taken over at the owner's request): (1) merged A (#16) and C (#13). (2) The held calibration moved the centre by only 5 units per run, which cannot correct a real 3 to 6 percent offset; replaced with a closed loop that sizes the first step from the measured offset (capped at max/100 units, 40 on the Edge), learns the real scale and direction from the first write, and finishes in at most three writes (cap 3 x first step from the original), stopping early under 0.75 percent. If the reading does not move, or moves away, everything is restored. (3) The offset judge needed 50 readings per axis but a 150 ms window gives about 37 on a real pad, so Apply would never have fired; the limit is now 25 for both the judge and the rate comparison. (4) Fake link used Sleep(1) (about 15 ms on Windows); now exact 2 ms. (5) Auto-apply default off; automatic runs skip when the pad is in use. (6) Added Glitch capture button. Windows and engine Check passed. NOT DONE: nothing has run on a real DualSense Edge; the protocol layout could not be compared with the upstream source from here; hardware checklist items 1 to 7 are untested.
 
+- 2026-12-02, follow-up on main `b566a34`: the options screen now shows the conflict sentence when two players folders exist, instead of saying the file is missing. Nothing is written. The game-during-check test flips the game flag on the first input report, not before the read. A fake answer held for 250 ms was measured past one second and still rolled back. DS4Windows poll interval stays 1 ms.
+
 ## Paste this to any AI you hand a package to
 
 > You are joining a multi-AI build on the repo keremu-coder/JesusKpekpes, branch `stick-centre`.
