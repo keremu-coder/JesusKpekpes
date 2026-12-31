@@ -53,7 +53,7 @@
   <LSAxialDeadOptions>
     <DeadZoneX>0</DeadZoneX>
     <DeadZoneY>0</DeadZoneY>
-    <MaxZoneX>50</MaxZoneX>
+    <MaxZoneX>30</MaxZoneX>
     <MaxZoneY>99</MaxZoneY>
     <AntiDeadZoneX>16</AntiDeadZoneX>
     <AntiDeadZoneY>8</AntiDeadZoneY>
