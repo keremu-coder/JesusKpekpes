@@ -35,7 +35,7 @@ GAME_EXES = ["cod.exe", "cod24.exe", "cod23.exe", "ModernWarfare.exe"]
 TUNED_SIDECAR = ".kpekpes-sha256"   # remembers the hash of the _tuned.xml this script wrote
 
 # Left-stick X (strafe) levels: (anti-deadzone %, max zone %)
-STRAFE_LEVELS = {"mild": (6, 52), "strong": (10, 48), "max": (16, 40)}
+STRAFE_LEVELS = {"mild": (6, 52), "strong": (10, 48), "max": (16, 30)}
 
 # ---------------- system tweaks ----------------
 def set_timer_resolution():

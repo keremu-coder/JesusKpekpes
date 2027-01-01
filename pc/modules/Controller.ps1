@@ -10,7 +10,7 @@
 
 $script:CtlTask    = 'Kpekpes Controller Optimizer'
 $script:CtlOldTask = 'DS4 Optimizer'
-$script:Strafe     = @{ mild = @(6, 52); strong = @(10, 48); max = @(16, 40) }
+$script:Strafe     = @{ mild = @(6, 52); strong = @(10, 48); max = @(16, 30) }
 $script:Silent     = $false
 $script:CtlExeName = 'KpekpesPCOptimizer.exe'
 

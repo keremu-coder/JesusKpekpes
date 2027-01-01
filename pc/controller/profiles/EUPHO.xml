@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- DS4Windows Configuration Data. 10/22/2026 23:55:55 -->
+<!-- DS4Windows Configuration Data. 12/31/2026 17:13:10 -->
 <!-- Made with DS4Windows version 3.3.3 -->
+<!-- TriggerMiddle is the trigger dead zone. 16 lets a shot reset before the trigger falls all the way to 0. -->
 
 <DS4Windows app_version="3.3.3" config_version="5">
   <touchToggle>False</touchToggle>
@@ -22,8 +23,8 @@
   <tapSensitivity>0</tapSensitivity>
   <doubleTap>False</doubleTap>
   <scrollSensitivity>0</scrollSensitivity>
-  <LeftTriggerMiddle>0</LeftTriggerMiddle>
-  <RightTriggerMiddle>0</RightTriggerMiddle>
+  <LeftTriggerMiddle>16</LeftTriggerMiddle>
+  <RightTriggerMiddle>16</RightTriggerMiddle>
   <TouchpadInvert>0</TouchpadInvert>
   <TouchpadClickPassthru>False</TouchpadClickPassthru>
   <L2AntiDeadZone>100</L2AntiDeadZone>
